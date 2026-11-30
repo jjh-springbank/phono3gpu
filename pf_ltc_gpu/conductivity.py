@@ -38,6 +38,7 @@ class GPUConductivity:
         # phono3py >= 4.7 (phonors) rule for omega exactly at a tetrahedron vertex
         self.thm_vertex_limit = thm_vertex_limit
         self._deg = None
+        self._deg_ids = None
         self.device = torch.device(device)
         self.sigma = sigma
         self.cdtype = torch.complex64 if precision == "mixed" else torch.complex128
@@ -136,7 +137,10 @@ class GPUConductivity:
             qv = self.qbz[t]
             f = self.freqs[t]  # (B, 3, nb)
             e = self.eigvecs[t]
-            pp = self.fn(qv, f, e)
+            masked = (self.sigma is None and not collision and K.MASKED
+                      and self.cdtype == torch.complex128 and self.nb >= K.MM3_MIN_BANDS)
+            if not masked:
+                pp = self.fn(qv, f, e)
             if self.sigma is None:
                 f1v = self.freqs[self.nb_plus[t[:, 1]]].permute(0, 3, 1, 2)  # (B, nb, 24, 4)
                 f2v = self.freqs[self.nb_minus[t[:, 2]]].permute(0, 3, 1, 2)
@@ -147,10 +151,18 @@ class GPUConductivity:
                 gs = K.triplet_integration_weights_sigma(f0, f[:, 1], f[:, 2], self.sigma,
                                                          with_g3=collision)
             if self.average_degenerate_weights:
-                Dg = self.degenerate_average_matrices()
-                A1, A2 = Dg[t[:, 1]], Dg[t[:, 2]]
-                gs = [torch.einsum("bjJ,biJK,bkK->bijk", A1, g, A2) for g in gs]
+                if K.DEG_GROUP:
+                    if self._deg_ids is None:
+                        self._deg_ids = K.degenerate_ids(self.freqs)
+                    i1, i2 = self._deg_ids[t[:, 1]], self._deg_ids[t[:, 2]]
+                    gs = [K.degenerate_average_groups(g, i1, i2) for g in gs]
+                else:
+                    Dg = self.degenerate_average_matrices()
+                    A1, A2 = Dg[t[:, 1]], Dg[t[:, 2]]
+                    gs = [torch.einsum("bjJ,biJK,bkK->bijk", A1, g, A2) for g in gs]
             g1, g2 = gs[0], gs[1]
+            if masked:  # weights first: the last mode contraction is needed only where a weight is non-zero
+                pp = self.fn(qv, f, e, mask=(g1 != 0) | (g2 != 0))
             if collision:
                 P3 = gs[2] * pp
                 s1 = K.inv_sinh_occupation(f[:, 1], self.temps, s.cutoff_frequency)  # (nT, B, nb)
@@ -211,7 +223,28 @@ class GPUConductivity:
         gamma = torch.zeros(nb, device=self.device, dtype=torch.float64)
         n_p = len(s.masses)
         step = max(1, int(self.mem_budget // (nb * nb * n_p * 16 * 4)))
-        for i in range(0, G, step):
+        nz = None
+        if K.ISO_SPARSE:
+            nz = (iw != 0) & (self.freqs[self.iso_g] >= s.cutoff_frequency)[:, None, :]
+            if float(nz.sum()) > K.ISO_SPARSE_BELOW * nz.numel():
+                nz = None
+        if nz is not None:
+            # overlaps only for the (q', band, band') with a non-zero weight: the others are multiplied by zero
+            g_i, j_i, k_i = nz.nonzero(as_tuple=True)
+            wv = iw[g_i, j_i, k_i]
+            e0c = e0.conj().T.contiguous()  # rows: band of q0
+            if getattr(self, "_iso_eT", None) is None:
+                self._iso_eT = self.eigvecs[self.iso_g].transpose(1, 2).contiguous()  # rows: (q', band')
+            eT = self._iso_eT.reshape(G * nb, nb)
+            rows = g_i * nb + k_i
+            chunk = max(1, int(self.mem_budget // (nb * 16 * 4)))
+            for i in range(0, rows.shape[0], chunk):
+                ov = (e0c[j_i[i:i + chunk]] * eT[rows[i:i + chunk]]).reshape(-1, n_p, 3).sum(-1)
+                sv = (ov.real ** 2 + ov.imag ** 2) @ self.mv
+                gamma.index_add_(0, j_i[i:i + chunk], sv * wv[i:i + chunk])
+            gamma = gamma * (K.M_2PI / 4 * f0 * f0 / 2)
+            gamma = torch.where(f0 < s.cutoff_frequency, torch.zeros_like(gamma), gamma) / num_grid
+        for i in (range(0, G, step) if nz is None else ()):
             gg = self.iso_g[i:i + step]
             gamma += K.isotope_gamma(f0, e0, self.freqs[gg], self.eigvecs[gg],
                                      iw[i:i + step], self.mv, s.cutoff_frequency, num_grid)
@@ -394,20 +427,30 @@ class GPUConductivity:
         ok = freqs > cutoff
         hw_s = torch.where(ok, hw, torch.ones_like(hw))
         hg = 2.0 * g_sum * U.THzToEv  # (nT, n_ir, nb)
-        hg12 = hg[:, :, :, None] + hg[:, :, None, :]
+        # One temperature at a time: the pair array (n_ir, nb, nb, 6) of all temperatures at once does not fit for
+        # large cells on dense meshes (26 GB for 936 branches, 70 points, 9 temperatures). Same sums as before.
         dw = hw[:, :, None] - hw[:, None, :]
-        lor = 0.5 * hg12 / (dw[None] ** 2 + 0.25 * hg12 ** 2)
-        pref = 0.25 * (hw[:, :, None] + hw[:, None, :])[None] * (
-            cv[:, :, :, None] / hw_s[None, :, :, None] + cv[:, :, None, :] / hw_s[None, :, None, :])
-        okk = (ok[:, :, None] & ok[:, None, :])[None]
-        fac = torch.where(okk, pref * lor * conv, torch.zeros_like(lor))  # (nT, n_ir, nb, nb)
-        contrib = fac[..., None] * sum2.real[None]  # (nT, n_ir, nb, nb, 6)
-        deg = (torch.abs(freqs[:, :, None] - freqs[:, None, :]) < 1e-4)[None, :, :, :, None]
-        cP = torch.where(deg, contrib, torch.zeros_like(contrib))
-        cC = torch.where(deg, torch.zeros_like(contrib), contrib)
-        mode_kP = 0.5 * cP.sum(dim=3) + 0.5 * cP.sum(dim=2)  # (nT, n_ir, nb, 6)
+        okk = ok[:, :, None] & ok[:, None, :]
+        deg = (torch.abs(freqs[:, :, None] - freqs[:, None, :]) < 1e-4)[..., None]
+        hw_pair = 0.25 * (hw[:, :, None] + hw[:, None, :])
+        s2r = sum2.real
+        mode_kP_l, kC_l = [], []
+        for it in range(nT):
+            hg12 = hg[it][:, :, None] + hg[it][:, None, :]
+            lor = 0.5 * hg12 / (dw ** 2 + 0.25 * hg12 ** 2)
+            pref = hw_pair * (cv[it][:, :, None] / hw_s[:, :, None] + cv[it][:, None, :] / hw_s[:, None, :])
+            fac = torch.where(okk, pref * lor * conv, torch.zeros_like(lor))  # (n_ir, nb, nb)
+            del hg12, lor, pref
+            contrib = fac[..., None] * s2r  # (n_ir, nb, nb, 6)
+            del fac
+            cP = torch.where(deg, contrib, torch.zeros_like(contrib))
+            mode_kP_l.append(0.5 * cP.sum(dim=2) + 0.5 * cP.sum(dim=1))  # (n_ir, nb, 6)
+            del cP
+            kC_l.append(torch.where(deg, torch.zeros_like(contrib), contrib).sum(dim=(0, 1, 2)) / N)
+            del contrib
+        mode_kP = torch.stack(mode_kP_l)  # (nT, n_ir, nb, 6)
         kP = mode_kP.sum(dim=(1, 2)) / N
-        kC = cC.sum(dim=(1, 2, 3)) / N
+        kC = torch.stack(kC_l)
         self.result = dict(
             gamma=gamma.cpu().numpy()[None],
             gamma_iso=gamma_iso.cpu().numpy(),

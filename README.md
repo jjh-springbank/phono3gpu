@@ -30,6 +30,10 @@ phonopy/phono3py Python API. Double precision by default; a mixed-precision mode
 - `atom-scatter`: three-phonon and isotope linewidths resolved by atom (the per-atom parts add up to the linewidth),
   per-atom scattering of the heat carriers, optional split into scattering channels (`--channels FCUT`), mode weights
   on each atom, participation ratio; grid-point splitting (`--gp-part K/M`, `--gp-merge DIR`).
+- `partner-scatter` (layered cells with two materials stacked along the third lattice vector): the linewidth of every
+  mode split by where its two partner phonons live (material A, material B, both, or the interface atoms), decay and
+  coalescence separately, the share of the released energy that ends on each side, and the decay rate binned by the
+  frequency of the lower-frequency product. The parts add up to the total linewidth; same grid-point splitting.
 - Added on 2026-11-24 and still experimental (checked on a few test cases only): `gruneisen`, `qpoints`, `elastic`,
   `linewidth`, `attenuation`, `dos`, `tmatrix`, `rotsum`. See `pf-run-gpu analyze <name> --help`.
 

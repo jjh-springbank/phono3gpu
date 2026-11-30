@@ -12,6 +12,8 @@ Tools (each has its own --help with the options, output datasets and units)
   dos            total and atom-projected phonon DOS (tetrahedron method)
   tmatrix        T-matrix scattering by a point defect (mass and force-constant perturbation)
   rotsum         rotational sum rules / Born-Huang conditions of fc2 (fc3): residuals and optional correction
+  partner-scatter  layered cells: linewidth of every mode split by the material (or interface) on which the two
+                 partner phonons live, decay / coalescence, and where the energy goes
 Every tool except atom-scatter also takes --rotational-sum-rule MODE (default off) to run on corrected force
 constants.
 
@@ -183,6 +185,7 @@ TOOLS = {
     "dos": ("dos", "total and atom-projected phonon DOS (tetrahedron method)"),
     "tmatrix": ("tmatrix", "T-matrix scattering by a point defect"),
     "rotsum": ("rotsum_tool", "rotational sum rules of the force constants: residuals and optional correction"),
+    "partner-scatter": ("partner_scatter", "three-phonon linewidth split by the location of the partner phonons"),
 }
 
 

@@ -151,6 +151,19 @@ class CollisionMatrix:
         kappa_rta = torch.zeros_like(kappa)
         eigvals = []
         idx6 = ((0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1))
+        # Symmetry-allowed subspace: for irreducible point i the matrix only contains Cartesian vectors that are
+        # invariant under the rotations keeping i, P_i = (1/n_i) sum_g R_g. The matrix is rotated to the eigenvectors
+        # of P_i and only the kept block is diagonalised. The dropped directions are exact null vectors of the matrix,
+        # which the pseudo-inverse removes anyway. PF_GPU_LBTE_REDUCED=0: full matrix.
+        red = None
+        if K.LBTE_REDUCED:
+            Pm = Rself / self_rot.sum(1)[:, None, None]
+            pe, pv = torch.linalg.eigh((Pm + Pm.transpose(1, 2)) / 2)
+            km = (pe > 0.5)[:, None, :].expand(n_ir, nb, 3).reshape(-1)
+            kidx = km.nonzero(as_tuple=True)[0]
+            if kidx.numel() <= 0.95 * N:
+                red = (pv, kidx)
+                print(f"[LBTE] symmetry-allowed subspace: N={N} -> {kidx.numel()}", flush=True)
         for it, T in enumerate(c.temps.tolist()):
             if T <= 0:
                 continue
@@ -167,12 +180,26 @@ class CollisionMatrix:
             A = finish(it)
             if dev.type == "cuda":
                 torch.cuda.empty_cache()  # release finish() temporaries before the ~4 N^2 syevd workspace
+            if red is not None:
+                pv, kidx = red
+                A = torch.einsum("iac,ijaxkb->ijcxkb", pv, A.view(n_ir, nb, 3, n_ir, nb, 3))
+                A = torch.einsum("ijcxkb,xbd->ijcxkd", A, pv).reshape(N, N)[kidx][:, kidx].contiguous()
+                xr = torch.einsum("iac,ija->ijc", pv, X).reshape(-1)[kidx]
+                if dev.type == "cuda":
+                    torch.cuda.empty_cache()
             ev, V = torch.linalg.eigh(A)
             del A
-            eigvals.append(ev)
             keep = (ev.abs() if pinv_method == 0 else ev) > pinv_cutoff
             e = torch.where(keep, 1 / torch.where(keep, ev, torch.ones_like(ev)), torch.zeros_like(ev))
-            Y = (V @ (e * (V.T @ X.reshape(-1)))).reshape(n_ir, nb, 3)
+            if red is not None:
+                yr = torch.zeros(N, dtype=torch.float64, device=dev)
+                yr[kidx] = V @ (e * (V.T @ xr))
+                Y = torch.einsum("iac,ijc->ija", pv, yr.reshape(n_ir, nb, 3))
+                # the dropped directions are zero eigenvalues of the full matrix
+                ev = torch.sort(torch.cat((ev, torch.zeros(N - kidx.numel(), dtype=ev.dtype, device=dev))))[0]
+            else:
+                Y = (V @ (e * (V.T @ X.reshape(-1)))).reshape(n_ir, nb, 3)
+            eigvals.append(ev)
             for out, YY in ((kappa, Y), (kappa_rta, Yr)):
                 S = torch.einsum("rab,ijb,rcd,ijd->ijac", R, X, R, YY)
                 S = S + S.transpose(-1, -2)
