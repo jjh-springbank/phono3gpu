@@ -80,6 +80,8 @@ def _load_fc2_case(config_path):
         ph3 = phono3py.load(str(yml), **kw)
     finally:
         os.chdir(cwd)
+    from ..setup_cpu import check_born_file
+    check_born_file(ph3, conf, base)
     fc2 = read_fc2_from_hdf5(filename=str(base / conf["fc2_hdf5"]), p2s_map=ph3.phonon_primitive.p2s_map)
     return ph3, np.array(fc2, dtype="double")
 

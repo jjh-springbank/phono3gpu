@@ -74,6 +74,8 @@ LTC_CONFIG = {
 - One GPU; the memory need grows with the number of bands (cells of a few hundred atoms fit on 48-96 GB cards
   in the RTA with mixed precision).
 - Four-phonon scattering is not included.
+- The polar (LO-TO) correction is read from a `BORN` file in the working directory. If the file is present
+  but cannot be read, the run stops with an error (set `is_nac = False` in the configuration to run without it).
 - No automated test suite is shipped yet: the tests used during development depend on reference data that are
   not part of this repository.
 

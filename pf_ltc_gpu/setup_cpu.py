@@ -189,6 +189,17 @@ def _s2pp(primitive):
     return np.array([p2p[i] for i in primitive.s2p_map], dtype="int64")
 
 
+def check_born_file(ph3, conf, directory="."):
+    """Stop when a BORN file is present but could not be used. phono3py only prints a warning in that
+    case and continues without the polar (LO-TO) correction, which is easy to miss."""
+    if conf.get("is_nac", True) and ph3.nac_params is None and (Path(directory) / "BORN").exists():
+        raise SystemExit(
+            f"[Error] {Path(directory) / 'BORN'} exists but the polar correction could not be read from it. "
+            "The file must list the dielectric tensor and the Born charges of the symmetry-independent "
+            "atoms only (see the phonopy BORN format). Fix the file, or set LTC_CONFIG['is_nac'] = False "
+            "to run without the correction.")
+
+
 def build_setup(conf, mesh_override=None, fc_builder=None):
     """Load structure + fc2/fc3 and prepare all grid bookkeeping on CPU.
 
@@ -204,6 +215,7 @@ def build_setup(conf, mesh_override=None, fc_builder=None):
     elif "primitive_matrix" not in Path(conf["phono3py_yaml"]).read_text():
         load_kwargs["primitive_matrix"] = "P"
     ph3 = phono3py.load(conf["phono3py_yaml"], **load_kwargs)
+    check_born_file(ph3, conf)
 
     if fc_builder is not None and not Path(conf["fc2_hdf5"]).exists():
         fc2 = fc_builder("fc2", ph3)
