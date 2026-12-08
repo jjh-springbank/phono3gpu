@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Strain-resolved mode Grueneisen tensors from fc2 + fc3, and their heat-capacity weighted statistics.
 
-    pf-run-gpu analyze gruneisen --config ltc_config.py --outdir out_grun
+    phono3gpu analyze gruneisen --config ltc_config.py --outdir out_grun
         [--mesh n1,n2,n3]                 statistics on this regular mesh (default: mesh of the config, all q-points)
         [--qpoints .. | --qpoints-file F | --path ..]   tensors at these q-points instead (no statistics)
         [--fbins f0,f1,..]                frequency-bin edges in THz for the split (default 8 equal bins)

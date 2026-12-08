@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""pf-run-gpu: GPU replacement for the phono3py BTE part of pf-run.
+"""phono3gpu: GPU replacement for the phono3py BTE part of pf-run.
 
-Usage:  pf-run-gpu --config ltc_config.py [--device cuda:0]
+Usage:  phono3gpu --config ltc_config.py [--device cuda:0]
 
 Reads phono3py_disp.yaml + fc2.hdf5 + fc3.hdf5 (no fc solving here) and writes
 kappa-m{a}x{b}x{c}-rta-wigner-iso.hdf5 in the same format as pf-run.
@@ -29,7 +29,7 @@ def main(argv=None):
     if (sys.argv[1:] if argv is None else argv)[:1] == ["analyze"]:  # analysis tools (separate module)
         from .analysis.cli import main as analyze_main
         return analyze_main((sys.argv[1:] if argv is None else argv)[1:])
-    parser = argparse.ArgumentParser(prog="pf-run-gpu")
+    parser = argparse.ArgumentParser(prog="phono3gpu")
     parser.add_argument("--config", default="ltc_config.py")
     parser.add_argument("--device", default=None, help="cuda:0, cpu, ... (overrides config)")
     parser.add_argument("--precision", default=None, choices=["fp64", "mixed"])
@@ -47,7 +47,7 @@ def main(argv=None):
                         help="RTA only: read DIR/gamma_part-*-of-M.npz for all grid points and compute kappa")
     parser.add_argument("--rotational-sum-rule", default=None, metavar="MODE",
                         help="optional (default off): impose the rotational sum rules on the force constants before "
-                             "the calculation; MODE = born | born-huang | born-huang+fc3 (see pf_ltc_gpu/rotsum.py; "
+                             "the calculation; MODE = born | born-huang | born-huang+fc3 (see phono3gpu/rotsum.py; "
                              "same as the config key rotational_sum_rule)")
     args = parser.parse_args(argv)
 

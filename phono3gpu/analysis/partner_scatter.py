@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""pf-run-gpu analyze partner-scatter: three-phonon linewidth resolved by where the partner phonons live.
+"""phono3gpu analyze partner-scatter: three-phonon linewidth resolved by where the partner phonons live.
 
 For a layered cell made of two materials stacked along the third lattice vector (a superlattice with interfaces),
 every phonon mode (q, band) is given a class from the weight of its eigenvector:

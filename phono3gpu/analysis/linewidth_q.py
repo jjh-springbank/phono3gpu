@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Three-phonon linewidth of single modes at arbitrary (off-mesh) q-points, with a streamed partner mesh.
 
-    pf-run-gpu analyze linewidth --config ltc_config.py --outdir out_lw
+    phono3gpu analyze linewidth --config ltc_config.py --outdir out_lw
         --qpoints '0.01,0,0; 0.013,0.02,0' | --qpoints-file F | --path ..     q-points of the modes (any q)
         [--bands 0,1,2]            bands at each q (default all; degenerate partners are added)
         [--mesh n1,n2,n3]          mesh of the partner q-points (default: mesh of the config); any density
@@ -10,7 +10,7 @@
         [--mesh-check N]           compare with the mesh linewidths of the kappa path at N irreducible mesh points
         [--chunk B]                partner q-points per batch (default from the memory budget)
 
-    pf-run-gpu analyze attenuation --config ltc_config.py --outdir out_att
+    phono3gpu analyze attenuation --config ltc_config.py --outdir out_att
         [--directions '1,0,0; 1,1,0; 1,1,1'] (Cartesian)  [--qmin 0.002 --qmax 0.05 --nq 8 | --qnorm q1,q2,..]
         [--mesh ..] [--method ..] [--sigma ..]
     linewidth and attenuation of the three acoustic modes at q = |q| n, |q| in 1/Angstrom without 2 pi.

@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """Rotational sum rules / Born-Huang conditions of the force constants: report and optional correction.
 
-    pf-run-gpu analyze rotsum --config ltc_config.py --outdir out_rotsum [--mode born-huang] [--write]
+    phono3gpu analyze rotsum --config ltc_config.py --outdir out_rotsum [--mode born-huang] [--write]
 
 Reports the residuals of the translational, rotational (Born) and Huang conditions of fc2 (with NAC: of the full
-analytic dynamical matrix near Gamma), applies the smallest correction that fulfils them (pf_ltc_gpu/rotsum.py),
+analytic dynamical matrix near Gamma), applies the smallest correction that fulfils them (phono3gpu/rotsum.py),
 and reports the change of the force constants. --mode: born | born-huang (default) | born-huang+fc3 (also the
 fc3 rotational rule; needs fc2 and fc3 on the same supercell).
 --write stores the corrected arrays as <outdir>/fc2_rotsum.hdf5 (and fc3_rotsum.hdf5) in the phono3py format.
 Nothing else is changed. To USE the correction in a calculation give the same mode to the run itself:
-    pf-run-gpu --config ltc_config.py --rotational-sum-rule born-huang              (kappa)
-    pf-run-gpu analyze <tool> ... --rotational-sum-rule born-huang                   (any analysis tool)
+    phono3gpu --config ltc_config.py --rotational-sum-rule born-huang              (kappa)
+    phono3gpu analyze <tool> ... --rotational-sum-rule born-huang                   (any analysis tool)
 or set LTC_CONFIG["rotational_sum_rule"] = "born-huang". Default is off; without the option nothing changes.
 Output <outdir>/rotsum.hdf5: attribute report_json; datasets fc2_change (compact, eV/A^2).
 """

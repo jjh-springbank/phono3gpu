@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""pf-run-gpu analyze <tool> ...   (also: python -m pf_ltc_gpu.analysis <tool> ...)
+"""phono3gpu analyze <tool> ...   (also: python -m phono3gpu.analysis <tool> ...)
 
 Tools (each has its own --help with the options, output datasets and units)
   atom-scatter   atom-resolved ph-ph / isotope linewidths, scattering channels, per-atom kappa attribution
@@ -14,11 +14,14 @@ Tools (each has its own --help with the options, output datasets and units)
   rotsum         rotational sum rules / Born-Huang conditions of fc2 (fc3): residuals and optional correction
   partner-scatter  layered cells: linewidth of every mode split by the material (or interface) on which the two
                  partner phonons live, decay / coalescence, and where the energy goes
+  energy-exchange  three-phonon energy exchange between groups of modes (frequency bins, and material / interface
+                 classes of a layered cell): exchange matrix in W m^-3 K^-1, phase space of each channel, optional
+                 split over slabs along the stacking direction
 Every tool except atom-scatter also takes --rotational-sum-rule MODE (default off) to run on corrected force
 constants.
 
 Example
-  pf-run-gpu analyze atom-scatter --config ltc_config.py --outdir out_atom \
+  phono3gpu analyze atom-scatter --config ltc_config.py --outdir out_atom \
       [--reference ../Si64_nocut/phono3py_disp.yaml] [--compare out_iso/kappa-m6x6x6-rta-wigner-iso.hdf5] \
       [--check-star] [--mem-gb 30]
 Writes <outdir>/atom_scatter-m{mesh}[-iso].hdf5.  Analysis only; the kappa path is not touched.
@@ -186,6 +189,7 @@ TOOLS = {
     "tmatrix": ("tmatrix", "T-matrix scattering by a point defect"),
     "rotsum": ("rotsum_tool", "rotational sum rules of the force constants: residuals and optional correction"),
     "partner-scatter": ("partner_scatter", "three-phonon linewidth split by the location of the partner phonons"),
+    "energy-exchange": ("energy_exchange", "three-phonon energy exchange between groups of modes"),
 }
 
 
@@ -197,7 +201,7 @@ def _module_tool(argv):
         nt = argv[argv.index("--threads") + 1]
     for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
         os.environ[k] = str(nt)
-    p = argparse.ArgumentParser(prog="pf-run-gpu analyze")
+    p = argparse.ArgumentParser(prog="phono3gpu analyze")
     sub = p.add_subparsers(dest="tool", required=True)
     for mod in sorted({m for m, _ in TOOLS.values()}):
         try:
@@ -214,7 +218,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] in TOOLS:
         return _module_tool(argv)
-    p = argparse.ArgumentParser(prog="pf-run-gpu analyze", description=__doc__,
+    p = argparse.ArgumentParser(prog="phono3gpu analyze", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="tool", required=True)
     for name, (_, hlp) in TOOLS.items():

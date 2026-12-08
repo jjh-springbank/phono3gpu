@@ -10,7 +10,9 @@ reproduce the phono3py numbers (linear tetrahedron method by default, Gaussian s
 
 This repository is research code that accompanies a manuscript in preparation
 ("Phono3GPU: GPU-Accelerated Linear Tetrahedron Integration for Phonon Thermal Transport").
-The package and command names are still the working names (`pf_ltc_gpu`, `pf-run-gpu`).
+From version 0.3.0 the Python package is `phono3gpu` and the command is `phono3gpu` (short form `ph3gpu`). The earlier
+command name `pf-run-gpu` still works. The earlier package name `pf_ltc_gpu` is gone: change `import pf_ltc_gpu` to
+`import phono3gpu`. Environment variables keep the prefix `PF_GPU_`.
 Comments in the source that mention `pf-run` refer to the authors' CPU workflow built on phono3py, which this code replaces.
 
 ## What runs on the GPU
@@ -25,7 +27,7 @@ Comments in the source that mention `pf-run` refer to the authors' CPU workflow 
 Reading the inputs, the grid, the symmetry operations and the triplets are prepared on the host with the
 phonopy/phono3py Python API. Double precision by default; a mixed-precision mode is available.
 
-## Analysis tools (`pf-run-gpu analyze ...`)
+## Analysis tools (`phono3gpu analyze ...`)
 
 - `atom-scatter`: three-phonon and isotope linewidths resolved by atom (the per-atom parts add up to the linewidth),
   per-atom scattering of the heat carriers, optional split into scattering channels (`--channels FCUT`), mode weights
@@ -34,8 +36,15 @@ phonopy/phono3py Python API. Double precision by default; a mixed-precision mode
   mode split by where its two partner phonons live (material A, material B, both, or the interface atoms), decay and
   coalescence separately, the share of the released energy that ends on each side, and the decay rate binned by the
   frequency of the lower-frequency product. The parts add up to the total linewidth; same grid-point splitting.
+- `energy-exchange`: three-phonon energy exchange between groups of modes. The groups are frequency bins and, for a
+  layered cell (`--group-a`), the material and interface classes of `partner-scatter`. Output: the row of the
+  linearised collision operator in energy form for every mode, the exchange matrix between the groups
+  (W m^-3 K^-1) with the group heat capacities, and the linewidth and phase space of each pair of partner classes
+  (the ratio is the mean squared anharmonic matrix element of the channel). `--regions N` also splits the energy
+  sums over N slabs along the stacking direction, which separates the exchange next to an interface from the
+  exchange inside a layer. `--fmax` gives two crystals the same frequency bins. Same grid-point splitting.
 - Added on 2026-11-24 and still experimental (checked on a few test cases only): `gruneisen`, `qpoints`, `elastic`,
-  `linewidth`, `attenuation`, `dos`, `tmatrix`, `rotsum`. See `pf-run-gpu analyze <name> --help`.
+  `linewidth`, `attenuation`, `dos`, `tmatrix`, `rotsum`. See `phono3gpu analyze <name> --help`.
 
 ## Install
 
@@ -48,8 +57,9 @@ Requirements: Python >= 3.9, PyTorch with CUDA, numpy, h5py, phono3py 3.12.1 (it
 ## Use
 
 ```bash
-pf-run-gpu --config ltc_config.py --device cuda:0 --outdir out
-pf-run-gpu analyze atom-scatter --config ltc_config.py --device cuda:0 --outdir out_atom
+phono3gpu --config ltc_config.py --device cuda:0 --outdir out
+phono3gpu analyze atom-scatter --config ltc_config.py --device cuda:0 --outdir out_atom
+phono3gpu analyze energy-exchange --config ltc_config.py --device cuda:0 --nfbin 40 --outdir out_exchange
 ```
 
 `ltc_config.py` defines a dictionary `LTC_CONFIG`, for example

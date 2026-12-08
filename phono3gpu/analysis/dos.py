@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Total and atom-projected phonon density of states with the linear tetrahedron method.
 
-    pf-run-gpu analyze dos --config ltc_config.py --outdir out_dos
+    phono3gpu analyze dos --config ltc_config.py --outdir out_dos
         [--mesh n1,n2,n3]                      (default: mesh of the config)
         [--fmin F --fmax F] [--fpitch P | --fpoints N]   frequency points in THz
 

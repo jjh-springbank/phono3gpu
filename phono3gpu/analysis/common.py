@@ -87,7 +87,7 @@ def add_common_args(a, outdir):
     a.add_argument("--temperatures", default=None, metavar="T1,T2,..", help="override the config temperatures (K)")
     a.add_argument("--rotational-sum-rule", default=None, metavar="MODE",
                    help="optional (default off): impose the rotational sum rules on the force constants first; "
-                        "MODE = born | born-huang | born-huang+fc3 (see pf_ltc_gpu/rotsum.py)")
+                        "MODE = born | born-huang | born-huang+fc3 (see phono3gpu/rotsum.py)")
 
 
 def add_q_args(a):

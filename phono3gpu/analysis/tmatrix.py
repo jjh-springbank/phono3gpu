@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Phonon scattering by a point defect: T-matrix from the Green's function of the perfect crystal.
 
-    pf-run-gpu analyze tmatrix --config ltc_config.py --outdir out_tmatrix          (perfect crystal, primitive cell)
+    phono3gpu analyze tmatrix --config ltc_config.py --outdir out_tmatrix          (perfect crystal, primitive cell)
         mass defect on one atom:
             --site K (--mass-ratio R | --mass-new M)        K = atom index in the primitive cell, R = M'/M
         defect with changed force constants (substitution), from two supercell calculations with the same cell,

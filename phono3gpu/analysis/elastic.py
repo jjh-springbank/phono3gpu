@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Elastic constants from fc2 (method of long waves) and Christoffel sound velocities.
 
-    pf-run-gpu analyze elastic --config ltc_config.py --outdir out_elastic
+    phono3gpu analyze elastic --config ltc_config.py --outdir out_elastic
         [--directions '1,0,0; 1,1,0; 1,1,1; 0.3,0.5,0.8']   propagation directions, Cartesian (default: these four)
         [--qnorm 0.002,0.004]     |q| in 1/Angstrom (no 2 pi) of the small-q phonons used for the consistency check
         [--fd-step 2e-4]          step in 1/Angstrom of the finite differences of D(q) around Gamma

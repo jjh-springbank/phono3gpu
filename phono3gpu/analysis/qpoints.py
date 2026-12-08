@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Harmonic phonons at arbitrary q-points: frequencies, eigenvectors, group velocities.
 
-    pf-run-gpu analyze qpoints --config ltc_config.py --outdir out_q
+    phono3gpu analyze qpoints --config ltc_config.py --outdir out_q
         --qpoints '0,0,0; 0.1,0,0; 1/3,1/3,0' | --qpoints-file q.txt | --path '0,0,0:0.5,0,0.5:0.5,0.25,0.75'
         [--path-npoints 51] [--cartesian] [--eigenvectors] [--velocity-operator] [--mesh-check]
 

@@ -3,7 +3,7 @@
 
 Off by default. Switched on with the config key
     LTC_CONFIG["rotational_sum_rule"] = "born-huang"   # or "born" (rotational rule only), "born-huang+fc3"
-(pf-run-gpu ... --rotational-sum-rule MODE sets the same key), or studied with `pf-run-gpu analyze rotsum`.
+(phono3gpu ... --rotational-sum-rule MODE sets the same key), or studied with `phono3gpu analyze rotsum`.
 
 fc2.  With R(i, s) the vector from primitive atom i to supercell atom s (mean over equivalent shortest images,
 the vectors that enter the small-q expansion of the dynamical matrix), the corrected fc2 obeys
