@@ -62,6 +62,9 @@ phono3gpu analyze atom-scatter --config ltc_config.py --device cuda:0 --outdir o
 phono3gpu analyze energy-exchange --config ltc_config.py --device cuda:0 --nfbin 40 --outdir out_exchange
 ```
 
+A step-by-step tutorial with five example cases (MgO, Si, AlN, CuRhO2 and a Si/Ge superlattice for the interface
+tools) is in [`tutorial/`](tutorial/README.md).
+
 `ltc_config.py` defines a dictionary `LTC_CONFIG`, for example
 
 ```python
