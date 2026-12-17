@@ -158,7 +158,7 @@ class CollisionMatrix:
         red = None
         if K.LBTE_REDUCED:
             Pm = Rself / self_rot.sum(1)[:, None, None]
-            pe, pv = torch.linalg.eigh((Pm + Pm.transpose(1, 2)) / 2)
+            pe, pv = K.eigh_batched((Pm + Pm.transpose(1, 2)) / 2, what="site-symmetry projector")
             km = (pe > 0.5)[:, None, :].expand(n_ir, nb, 3).reshape(-1)
             kidx = km.nonzero(as_tuple=True)[0]
             if kidx.numel() <= 0.95 * N:
@@ -187,7 +187,7 @@ class CollisionMatrix:
                 xr = torch.einsum("iac,ija->ijc", pv, X).reshape(-1)[kidx]
                 if dev.type == "cuda":
                     torch.cuda.empty_cache()
-            ev, V = torch.linalg.eigh(A)
+            ev, V = K.eigh_batched(A, what="collision matrix")
             del A
             keep = (ev.abs() if pinv_method == 0 else ev) > pinv_cutoff
             e = torch.where(keep, 1 / torch.where(keep, ev, torch.ones_like(ev)), torch.zeros_like(ev))

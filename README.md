@@ -89,6 +89,11 @@ LTC_CONFIG = {
 - Four-phonon scattering is not included.
 - The polar (LO-TO) correction is read from a `BORN` file in the working directory. If the file is present
   but cannot be read, the run stops with an error (set `is_nac = False` in the configuration to run without it).
+- Every eigendecomposition (dynamical matrices, collision matrix) is checked for finite values, residual and
+  orthonormality. A matrix whose GPU result fails the check, or for which the GPU solver stops with an error, is
+  solved again on the host with LAPACK and a line starting with `[eigh]` is printed. If the host result fails
+  as well the run stops with an error. `PF_GPU_EIGH_CHECK=0` switches the check off, `PF_GPU_EIGH_HOST=1
+  PF_GPU_EIGH_HOST_MIN_BANDS=1` sends all dynamical matrices to the host.
 - No automated test suite is shipped yet: the tests used during development depend on reference data that are
   not part of this repository.
 

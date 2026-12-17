@@ -134,14 +134,64 @@ class DynMat:
 # already differ between GPU models.
 EIGH_HOST = os.environ.get("PF_GPU_EIGH_HOST", "0") != "0"
 EIGH_HOST_MIN_BANDS = int(os.environ.get("PF_GPU_EIGH_HOST_MIN_BANDS", "24"))
+# Every eigendecomposition is checked (PF_GPU_EIGH_CHECK=0 switches the check off): finite values, residual
+# max|H v - v w| <= tol * max|w| and orthonormality max|v^H v - 1| <= tol. A matrix whose device result fails, or for
+# which the device solver raises an error, is solved again on the host with LAPACK. If the host result fails as well the
+# run stops with an error. Tolerance PF_GPU_EIGH_TOL (default 1e-8 for double, 1e-3 for single precision matrices).
+EIGH_CHECK = os.environ.get("PF_GPU_EIGH_CHECK", "1") != "0"
+EIGH_TOL = float(os.environ.get("PF_GPU_EIGH_TOL", "1e-8"))
+EIGH_CHECK_ELEMS = 2 ** 25  # elements of one temporary of the check
+EIGH_STATS = {"checked": 0, "host_retry": 0, "device_error": 0, "messages": 0}
 
 
-def eigh_batched(D, UPLO="L"):
-    """torch.linalg.eigh for a batch (B, n, n); on the host with a thread pool when that is faster."""
-    if not (EIGH_HOST and D.is_cuda and D.shape[-1] >= EIGH_HOST_MIN_BANDS and D.dim() == 3):
-        return torch.linalg.eigh(D, UPLO=UPLO)
-    from concurrent.futures import ThreadPoolExecutor
+def _eigh_note(msg):
+    EIGH_STATS["messages"] += 1
+    if EIGH_STATS["messages"] <= 10:
+        print(f"[eigh] {msg}" + (" (further messages of this kind are not printed)" if EIGH_STATS["messages"] == 10 else ""),
+              flush=True)
+
+
+def eigh_defect(A, w, v, UPLO="L"):
+    """Residual max|H v - v w| / max|w| and orthonormality max|v^H v - 1| for (n, n) or (B, n, n); (B,) each, inf when
+    a value is not finite. H is the Hermitian matrix given by the UPLO triangle of A (what the solver reads)."""
+    if A.dim() == 2:
+        A, w, v = A[None], w[None], v[None]
+    B, n = A.shape[0], A.shape[-1]
+    fin = torch.isfinite(w).all(-1) & torch.isfinite(v.abs()).reshape(B, -1).all(-1)
+    scale = torch.nan_to_num(w.abs(), nan=0.0, posinf=0.0, neginf=0.0).amax(-1).clamp_min(1e-300)
+    blk = max(1, min(n, int(EIGH_CHECK_ELEMS // max(1, B * n))))
+    res = torch.zeros(B, dtype=w.dtype, device=A.device)
+    orth = torch.zeros_like(res)
+    d = torch.diagonal(A, dim1=-2, dim2=-1).real
+    vh = v.conj().transpose(1, 2)
+    for c0 in range(0, n, blk):
+        c1 = min(n, c0 + blk)
+        X = v[:, :, c0:c1]
+        R = -(X * w[:, None, c0:c1]) - d[:, :, None] * X
+        for r0 in range(0, n, blk):
+            r1 = min(n, r0 + blk)
+            T = torch.tril(A[:, r0:r1, :], diagonal=r0) if UPLO == "L" else torch.triu(A[:, r0:r1, :], diagonal=r0)
+            R[:, r0:r1] += T @ X
+            R += T.conj().transpose(1, 2) @ X[:, r0:r1]
+            del T
+        res = torch.maximum(res, torch.nan_to_num(R.abs().amax((1, 2)), nan=float("inf")).to(res.dtype))
+        del R
+        G = vh @ X
+        i = torch.arange(c0, c1, device=A.device)
+        G[:, i, i - c0] -= 1
+        orth = torch.maximum(orth, torch.nan_to_num(G.abs().amax((1, 2)), nan=float("inf")).to(res.dtype))
+        del G
+    inf = torch.full_like(res, float("inf"))
+    return torch.where(fin, res / scale, inf), torch.where(fin, orth, inf)
+
+
+def _eigh_host(D, UPLO):
+    """LAPACK on the host; a batch with one matrix per thread. Result on the device of D."""
     Dh = D.cpu()
+    if D.dim() != 3:
+        w, v = torch.linalg.eigh(Dh, UPLO=UPLO)
+        return w.to(D.device), v.to(D.device)
+    from concurrent.futures import ThreadPoolExecutor
     nthr = max(1, int(os.environ.get("PF_GPU_THREADS", os.environ.get("OMP_NUM_THREADS", "4"))))
     before = torch.get_num_threads()
     torch.set_num_threads(1)
@@ -155,6 +205,51 @@ def eigh_batched(D, UPLO="L"):
     return w, v
 
 
+def eigh_batched(D, UPLO="L", what="matrix"):
+    """Checked torch.linalg.eigh for (n, n) or (B, n, n). On the device, or on the host when PF_GPU_EIGH_HOST asks for
+    it; device results that fail the check are replaced by host results (see EIGH_CHECK above)."""
+    host = (not D.is_cuda) or (EIGH_HOST and D.shape[-1] >= EIGH_HOST_MIN_BANDS and D.dim() == 3)
+    if host:
+        w, v = _eigh_host(D, UPLO) if D.is_cuda else torch.linalg.eigh(D, UPLO=UPLO)
+    else:
+        try:
+            w, v = torch.linalg.eigh(D, UPLO=UPLO)
+        except getattr(torch, "OutOfMemoryError", torch.cuda.OutOfMemoryError):
+            raise
+        except RuntimeError as e:
+            EIGH_STATS["device_error"] += 1
+            _eigh_note(f"device solver failed for {what} {tuple(D.shape)}: {str(e).splitlines()[0][:200]}; solved on the host")
+            w, v = _eigh_host(D, UPLO)
+            host = True
+    if not EIGH_CHECK:
+        return w, v
+    tol = EIGH_TOL if w.dtype == torch.float64 else max(EIGH_TOL, 1e-3)
+    res, orth = eigh_defect(D, w, v, UPLO)
+    bad = ~((res <= tol) & (orth <= tol))
+    EIGH_STATS["checked"] += bad.numel()
+    if not bad.any():
+        return w, v
+    nbad = int(bad.sum())
+    worst = f"residual {float(res[bad].max()):.1e}, orthonormality {float(orth[bad].max()):.1e}, tolerance {tol:.0e}"
+    if host:
+        raise RuntimeError(f"eigendecomposition of {what} {tuple(D.shape)} failed the check on the host for {nbad} of "
+                           f"{bad.numel()} matrices ({worst})")
+    EIGH_STATS["host_retry"] += nbad
+    _eigh_note(f"device result rejected for {nbad} of {bad.numel()} matrices, {what} {tuple(D.shape)} ({worst}); solved on the host")
+    if D.dim() == 2:
+        w, v = _eigh_host(D, UPLO)
+        r2, o2 = eigh_defect(D, w, v, UPLO)
+    else:
+        w2, v2 = _eigh_host(D[bad], UPLO)
+        r2, o2 = eigh_defect(D[bad], w2, v2, UPLO)
+        w, v = w.clone(), v.clone()
+        w[bad], v[bad] = w2, v2
+    if not bool(((r2 <= tol) & (o2 <= tol)).all()):
+        raise RuntimeError(f"eigendecomposition of {what} {tuple(D.shape)} failed the check on the device and on the host "
+                           f"(host: residual {float(r2.max()):.1e}, orthonormality {float(o2.max()):.1e}, tolerance {tol:.0e})")
+    return w, v
+
+
 def solve_phonons(dynmat, qpoints, factor, chunk=None, mem_budget=1e9):
     """Frequencies (THz) and eigenvectors (columns) at qpoints."""
     if chunk is None:
@@ -162,7 +257,7 @@ def solve_phonons(dynmat, qpoints, factor, chunk=None, mem_budget=1e9):
     freqs, eigvecs = [], []
     for i in range(0, len(qpoints), chunk):
         D = dynmat(qpoints[i:i + chunk])
-        w, v = eigh_batched(D, UPLO="L")
+        w, v = eigh_batched(D, UPLO="L", what="dynamical matrix")
         freqs.append(torch.sqrt(torch.abs(w)) * torch.sign(w) * factor)
         eigvecs.append(v)
     return torch.cat(freqs), torch.cat(eigvecs)

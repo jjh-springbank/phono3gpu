@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phono3gpu"
-version = "0.3.0"
+version = "0.3.1"
 description = "Phono3GPU: GPU-accelerated phonon thermal transport (RTA, direct solution, Wigner) with linear tetrahedron integration"
 readme = "README.md"
 license = {text = "BSD-3-Clause"}

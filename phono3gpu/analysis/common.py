@@ -226,7 +226,7 @@ def phonons_at(ctx, q, eigvecs=True, chunk=None, dm=None):
         D = dynmat_at(dm, q[i:i + chunk])
         # eigh also when only frequencies are wanted: same solver as the mesh code (identical frequencies), and the
         # batched eigvalsh of cusolver asked for > 100 GB of workspace for 1e5 6x6 matrices (2026-11-24)
-        w, v = torch.linalg.eigh(D, UPLO="L")
+        w, v = K.eigh_batched(D, UPLO="L", what="dynamical matrix")
         if eigvecs:
             es.append(v)
         del v

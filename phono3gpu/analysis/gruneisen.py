@@ -104,7 +104,7 @@ class Gruneisen:
         for a in range(3):
             P[a::3, a] = torch.sqrt(m / m.sum())
         Q = torch.eye(3 * n_p, device=dev, dtype=torch.float64) - P @ P.T
-        w, v = torch.linalg.eigh(Q @ ((D0 + D0.T) / 2) @ Q)
+        w, v = K.eigh_batched(Q @ ((D0 + D0.T) / 2) @ Q, what="projected dynamical matrix")
         keep = w.abs() > 1e-8 * w.abs().max() if n_p > 1 else torch.zeros_like(w, dtype=torch.bool)
         self.n_internal = int(keep.sum())
         inv = torch.where(keep, 1.0 / torch.where(keep, w, torch.ones_like(w)), torch.zeros_like(w))

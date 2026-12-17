@@ -106,7 +106,7 @@ class LongWave:
 
     def _pinv(self, D0):
         A = self.Q @ D0 @ self.Q
-        w, v = torch.linalg.eigh((A + A.conj().T) / 2)
+        w, v = C.K.eigh_batched((A + A.conj().T) / 2, what="projected dynamical matrix")
         if self.nb == 3:
             return torch.zeros_like(A)
         keep = w.abs() > 1e-8 * w.abs().max()
@@ -127,7 +127,7 @@ class LongWave:
 
     def velocities(self, L):
         """Sound velocities (3,) THz*Angstrom ascending and polarisations (3 modes, 3) from Lambda."""
-        w, u = torch.linalg.eigh(L)
+        w, u = C.K.eigh_batched(L, what="Christoffel matrix")
         v = torch.sqrt(torch.abs(w)) * torch.sign(w) * self.ctx.s.factor
         return v.cpu().numpy(), u.T.cpu().numpy()
 
@@ -170,7 +170,7 @@ class LongWave:
     def group_velocity_from_C(self, Cm, n, L):
         conv = self.mass / self.ctx.s.volume / (2 * np.pi) ** 2 * EV_A3_TO_GPA
         n = torch.as_tensor(n, device=Cm.device, dtype=torch.float64)
-        w, u = torch.linalg.eigh(L)
+        w, u = C.K.eigh_batched(L, what="Christoffel matrix")
         A = (Cm + Cm.permute(0, 3, 2, 1)) / conv  # C_agbd + C_adbg
         vg = torch.einsum("aj,bj,agbd,d->jg", u, u, A, n) / (2 * torch.sqrt(torch.abs(w)))[:, None] * self.ctx.s.factor
         return vg.cpu().numpy()
