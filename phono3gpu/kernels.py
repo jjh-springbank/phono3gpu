@@ -137,9 +137,11 @@ EIGH_HOST_MIN_BANDS = int(os.environ.get("PF_GPU_EIGH_HOST_MIN_BANDS", "24"))
 # Every eigendecomposition is checked (PF_GPU_EIGH_CHECK=0 switches the check off): finite values, residual
 # max|H v - v w| <= tol * max|w| and orthonormality max|v^H v - 1| <= tol. A matrix whose device result fails, or for
 # which the device solver raises an error, is solved again on the host with LAPACK. If the host result fails as well the
-# run stops with an error. Tolerance PF_GPU_EIGH_TOL (default 1e-8 for double, 1e-3 for single precision matrices).
+# run stops with an error. Tolerance PF_GPU_EIGH_TOL (default 1e-10 for double, 1e-3 for single precision matrices).
+# Correct double precision results stay near 1e-14 up to 6000 x 6000. Wrong results of the affected cuSOLVER build
+# (11.7.1.2) range from about 1e-10 to order one, so deviations up to the tolerance can remain.
 EIGH_CHECK = os.environ.get("PF_GPU_EIGH_CHECK", "1") != "0"
-EIGH_TOL = float(os.environ.get("PF_GPU_EIGH_TOL", "1e-8"))
+EIGH_TOL = float(os.environ.get("PF_GPU_EIGH_TOL", "1e-10"))
 EIGH_CHECK_ELEMS = 2 ** 25  # elements of one temporary of the check
 EIGH_STATS = {"checked": 0, "host_retry": 0, "device_error": 0, "messages": 0}
 

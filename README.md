@@ -94,6 +94,10 @@ LTC_CONFIG = {
   solved again on the host with LAPACK and a line starting with `[eigh]` is printed. If the host result fails
   as well the run stops with an error. `PF_GPU_EIGH_CHECK=0` switches the check off, `PF_GPU_EIGH_HOST=1
   PF_GPU_EIGH_HOST_MIN_BANDS=1` sends all dynamical matrices to the host.
+  The tolerance is 1e-10 for double precision matrices (`PF_GPU_EIGH_TOL`).
+  Background: `torch.linalg.eigh` can return wrong eigenvectors for batches of small matrices with the cuSOLVER
+  11.7.1.2 library of the CUDA 12.6 wheels (eigenvalues stay correct). Builds for CUDA 13.0 were not affected
+  in the tests reported in [issue 1](https://github.com/jjh-springbank/phono3gpu/issues/1).
 - No automated test suite is shipped yet: the tests used during development depend on reference data that are
   not part of this repository.
 
